@@ -1,0 +1,372 @@
+{% extends "base.html" %}
+
+{% block title %}Kasir - APSS{% endblock %}
+{% block page_title %}Kasir / Point of Sale{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Products Selection -->
+    <div class="lg:col-span-2 space-y-4">
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <div class="mb-4">
+                <input type="text" id="productSearch" placeholder="Cari produk..." 
+                       class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+            </div>
+            <div id="productGrid" class="grid grid-cols-2 md:grid-cols-3 gap-4 max-h-[600px] overflow-y-auto">
+                <!-- Will be populated by JavaScript -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Cart & Checkout -->
+    <div class="space-y-4">
+        <!-- Cart -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h3 class="text-lg font-semibold text-gray-800 mb-4">Keranjang</h3>
+            <div id="cartItems" class="space-y-3 max-h-[300px] overflow-y-auto mb-4">
+                <p class="text-gray-500 text-center py-8">Keranjang kosong</p>
+            </div>
+            <div class="border-t pt-4 space-y-2">
+                <div class="flex justify-between text-sm">
+                    <span class="text-gray-600">Subtotal:</span>
+                    <span class="font-semibold" id="subtotal">Rp 0</span>
+                </div>
+                <div class="flex justify-between text-lg font-bold">
+                    <span>Total:</span>
+                    <span id="total" class="text-blue-600">Rp 0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Checkout Form -->
+        <div class="bg-white rounded-lg shadow-md p-6">
+            <h3 class="text-lg font-semibold text-gray-800 mb-4">Pembayaran</h3>
+            <form id="checkoutForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Pelanggan (Opsional)</label>
+                    <select id="customerId" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        <option value="">Guest</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Metode Pembayaran</label>
+                    <select id="paymentMethod" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        <option value="cash">Tunai</option>
+                        <option value="debit">Kartu Debit</option>
+                        <option value="credit">Kartu Kredit</option>
+                        <option value="transfer">Transfer</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Jumlah Bayar</label>
+                    <input type="number" id="paymentAmount" min="0" step="1000" required
+                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+                <div id="changeSection" class="hidden">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Kembalian</label>
+                    <div class="text-2xl font-bold text-green-600" id="changeAmount">Rp 0</div>
+                </div>
+                <div class="flex space-x-3 pt-4">
+                    <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-medium transition">
+                        Proses
+                    </button>
+                    <button type="button" onclick="clearCart()" class="flex-1 bg-red-600 hover:bg-red-700 text-white py-3 rounded-lg font-medium transition">
+                        Reset
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Receipt Modal -->
+<div id="receiptModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-lg p-8 max-w-md w-full mx-4">
+        <div class="text-center mb-6">
+            <div class="text-green-500 mb-4">
+                <svg class="w-16 h-16 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+            </div>
+            <h3 class="text-2xl font-bold text-gray-800">Transaksi Berhasil!</h3>
+        </div>
+        <div id="receiptContent" class="bg-gray-50 p-6 rounded-lg mb-6">
+            <!-- Will be populated by JavaScript -->
+        </div>
+        <button onclick="closeReceipt()" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-medium transition">
+            Selesai
+        </button>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let products = [];
+    let cart = [];
+    let customers = [];
+
+    async function loadProducts() {
+        try {
+            const response = await fetch('/api/products');
+            products = await response.json();
+            renderProducts(products);
+        } catch (error) {
+            console.error('Error loading products:', error);
+        }
+    }
+
+    async function loadCustomers() {
+        try {
+            const response = await fetch('/api/customers');
+            customers = await response.json();
+            const select = document.getElementById('customerId');
+            select.innerHTML = '<option value="">Guest</option>' + 
+                customers.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        } catch (error) {
+            console.error('Error loading customers:', error);
+        }
+    }
+
+    function renderProducts(productsToRender) {
+        const grid = document.getElementById('productGrid');
+        grid.innerHTML = productsToRender.map(p => `
+            <div class="border border-gray-200 rounded-lg p-4 hover:shadow-lg transition cursor-pointer ${p.stock === 0 ? 'opacity-50' : ''}" 
+                 onclick="${p.stock > 0 ? `addToCart(${p.id})` : ''}">
+                <div class="aspect-square bg-gradient-to-br from-blue-100 to-blue-200 rounded-lg mb-3 flex items-center justify-center">
+                    <svg class="w-12 h-12 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
+                    </svg>
+                </div>
+                <h4 class="font-semibold text-gray-800 text-sm mb-1 truncate">${p.name}</h4>
+                <p class="text-blue-600 font-bold text-sm mb-2">${formatCurrency(p.price)}</p>
+                <p class="text-xs ${p.stock < 10 ? 'text-red-600' : 'text-gray-600'}">Stok: ${p.stock}</p>
+            </div>
+        `).join('');
+    }
+
+    function addToCart(productId) {
+        const product = products.find(p => p.id === productId);
+        if (!product || product.stock === 0) return;
+
+        const existingItem = cart.find(item => item.product_id === productId);
+        if (existingItem) {
+            if (existingItem.quantity < product.stock) {
+                existingItem.quantity++;
+                existingItem.subtotal = existingItem.quantity * existingItem.price;
+            } else {
+                showNotification('Stok tidak mencukupi', 'error');
+                return;
+            }
+        } else {
+            cart.push({
+                product_id: product.id,
+                product_name: product.name,
+                price: product.price,
+                quantity: 1,
+                subtotal: product.price,
+                max_stock: product.stock
+            });
+        }
+
+        renderCart();
+        updateTotal();
+    }
+
+    function removeFromCart(productId) {
+        cart = cart.filter(item => item.product_id !== productId);
+        renderCart();
+        updateTotal();
+    }
+
+    function updateQuantity(productId, change) {
+        const item = cart.find(i => i.product_id === productId);
+        if (!item) return;
+
+        const newQuantity = item.quantity + change;
+        if (newQuantity <= 0) {
+            removeFromCart(productId);
+        } else if (newQuantity <= item.max_stock) {
+            item.quantity = newQuantity;
+            item.subtotal = item.quantity * item.price;
+            renderCart();
+            updateTotal();
+        } else {
+            showNotification('Stok tidak mencukupi', 'error');
+        }
+    }
+
+    function renderCart() {
+        const container = document.getElementById('cartItems');
+        
+        if (cart.length === 0) {
+            container.innerHTML = '<p class="text-gray-500 text-center py-8">Keranjang kosong</p>';
+            return;
+        }
+
+        container.innerHTML = cart.map(item => `
+            <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                <div class="flex-1">
+                    <p class="font-medium text-gray-800 text-sm">${item.product_name}</p>
+                    <p class="text-xs text-gray-600">${formatCurrency(item.price)}</p>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <button onclick="updateQuantity(${item.product_id}, -1)" class="w-6 h-6 bg-gray-300 hover:bg-gray-400 rounded text-gray-800 font-bold">-</button>
+                    <span class="w-8 text-center font-semibold">${item.quantity}</span>
+                    <button onclick="updateQuantity(${item.product_id}, 1)" class="w-6 h-6 bg-blue-600 hover:bg-blue-700 rounded text-white font-bold">+</button>
+                    <button onclick="removeFromCart(${item.product_id})" class="ml-2 text-red-600 hover:text-red-800">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function updateTotal() {
+        const total = cart.reduce((sum, item) => sum + item.subtotal, 0);
+        document.getElementById('subtotal').textContent = formatCurrency(total);
+        document.getElementById('total').textContent = formatCurrency(total);
+    }
+
+    function clearCart() {
+        if (cart.length === 0) return;
+        if (confirm('Apakah Anda yakin ingin mengosongkan keranjang?')) {
+            cart = [];
+            renderCart();
+            updateTotal();
+            document.getElementById('checkoutForm').reset();
+            document.getElementById('changeSection').classList.add('hidden');
+        }
+    }
+
+    document.getElementById('paymentAmount').addEventListener('input', (e) => {
+        const total = cart.reduce((sum, item) => sum + item.subtotal, 0);
+        const payment = parseFloat(e.target.value) || 0;
+        const change = payment - total;
+
+        if (change >= 0) {
+            document.getElementById('changeSection').classList.remove('hidden');
+            document.getElementById('changeAmount').textContent = formatCurrency(change);
+        } else {
+            document.getElementById('changeSection').classList.add('hidden');
+        }
+    });
+
+    document.getElementById('checkoutForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        if (cart.length === 0) {
+            showNotification('Keranjang masih kosong', 'error');
+            return;
+        }
+
+        const total = cart.reduce((sum, item) => sum + item.subtotal, 0);
+        const paymentAmount = parseFloat(document.getElementById('paymentAmount').value);
+
+        if (paymentAmount < total) {
+            showNotification('Jumlah pembayaran kurang', 'error');
+            return;
+        }
+
+        const data = {
+            customer_id: document.getElementById('customerId').value || null,
+            payment_method: document.getElementById('paymentMethod').value,
+            payment_amount: paymentAmount,
+            change_amount: paymentAmount - total,
+            total_amount: total,
+            items: cart
+        };
+
+        try {
+            const response = await fetch('/api/transactions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            if (response.ok) {
+                const transaction = await response.json();
+                showReceipt(transaction);
+                cart = [];
+                renderCart();
+                updateTotal();
+                document.getElementById('checkoutForm').reset();
+                document.getElementById('changeSection').classList.add('hidden');
+                loadProducts();
+            } else {
+                showNotification('Gagal memproses transaksi', 'error');
+            }
+        } catch (error) {
+            console.error('Error processing transaction:', error);
+            showNotification('Gagal memproses transaksi', 'error');
+        }
+    });
+
+    function showReceipt(transaction) {
+        const content = document.getElementById('receiptContent');
+        content.innerHTML = `
+            <div class="text-center mb-4">
+                <h4 class="font-bold text-lg">APSS</h4>
+                <p class="text-sm text-gray-600">Aplikasi Penjualan</p>
+            </div>
+            <div class="border-t border-b border-gray-300 py-3 mb-3 space-y-1">
+                <div class="flex justify-between text-sm">
+                    <span>Kode Transaksi:</span>
+                    <span class="font-semibold">${transaction.transaction_code}</span>
+                </div>
+                <div class="flex justify-between text-sm">
+                    <span>Waktu:</span>
+                    <span>${formatDate(transaction.created_at)}</span>
+                </div>
+                <div class="flex justify-between text-sm">
+                    <span>Pelanggan:</span>
+                    <span>${transaction.customer_name}</span>
+                </div>
+            </div>
+            <div class="space-y-2 mb-3">
+                ${transaction.items.map(item => `
+                    <div class="flex justify-between text-sm">
+                        <span>${item.product_name} x${item.quantity}</span>
+                        <span>${formatCurrency(item.subtotal)}</span>
+                    </div>
+                `).join('')}
+            </div>
+            <div class="border-t border-gray-300 pt-3 space-y-1">
+                <div class="flex justify-between font-bold">
+                    <span>Total:</span>
+                    <span>${formatCurrency(transaction.total_amount)}</span>
+                </div>
+                <div class="flex justify-between text-sm">
+                    <span>Bayar:</span>
+                    <span>${formatCurrency(transaction.payment_amount)}</span>
+                </div>
+                <div class="flex justify-between text-sm text-green-600 font-semibold">
+                    <span>Kembalian:</span>
+                    <span>${formatCurrency(transaction.change_amount)}</span>
+                </div>
+            </div>
+        `;
+        document.getElementById('receiptModal').classList.remove('hidden');
+    }
+
+    function closeReceipt() {
+        document.getElementById('receiptModal').classList.add('hidden');
+    }
+
+    // Search functionality
+    document.getElementById('productSearch').addEventListener('input', (e) => {
+        const searchTerm = e.target.value.toLowerCase();
+        const filtered = products.filter(p => 
+            p.name.toLowerCase().includes(searchTerm) ||
+            p.code.toLowerCase().includes(searchTerm)
+        );
+        renderProducts(filtered);
+    });
+
+    // Load data on page load
+    loadProducts();
+    loadCustomers();
+</script>
+{% endblock %}

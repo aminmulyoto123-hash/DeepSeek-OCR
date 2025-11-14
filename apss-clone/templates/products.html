@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+
+{% block title %}Produk - APSS{% endblock %}
+{% block page_title %}Manajemen Produk{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header Actions -->
+    <div class="flex justify-between items-center">
+        <div class="flex-1 max-w-md">
+            <input type="text" id="searchInput" placeholder="Cari produk..." 
+                   class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+        </div>
+        <button onclick="openAddModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition">
+            + Tambah Produk
+        </button>
+    </div>
+
+    <!-- Products Table -->
+    <div class="bg-white rounded-lg shadow-md overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kode</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nama</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kategori</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Harga</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Stok</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="productsTable" class="bg-white divide-y divide-gray-200">
+                    <!-- Will be populated by JavaScript -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Add/Edit Product Modal -->
+<div id="productModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-lg p-8 max-w-md w-full mx-4">
+        <h3 id="modalTitle" class="text-2xl font-bold text-gray-800 mb-6">Tambah Produk</h3>
+        <form id="productForm" class="space-y-4">
+            <input type="hidden" id="productId">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Kode Produk</label>
+                <input type="text" id="productCode" required 
+                       class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Nama Produk</label>
+                <input type="text" id="productName" required 
+                       class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Kategori</label>
+                <input type="text" id="productCategory" 
+                       class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Harga</label>
+                <input type="number" id="productPrice" required min="0" step="1000"
+                       class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Stok</label>
+                <input type="number" id="productStock" required min="0"
+                       class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Deskripsi</label>
+                <textarea id="productDescription" rows="3"
+                          class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"></textarea>
+            </div>
+            <div class="flex space-x-3 pt-4">
+                <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg font-medium transition">
+                    Simpan
+                </button>
+                <button type="button" onclick="closeModal()" class="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-800 py-2 rounded-lg font-medium transition">
+                    Batal
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let products = [];
+
+    async function loadProducts() {
+        try {
+            const response = await fetch('/api/products');
+            products = await response.json();
+            renderProducts(products);
+        } catch (error) {
+            console.error('Error loading products:', error);
+            showNotification('Gagal memuat data produk', 'error');
+        }
+    }
+
+    function renderProducts(productsToRender) {
+        const tbody = document.getElementById('productsTable');
+        
+        if (productsToRender.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" class="px-6 py-4 text-center text-gray-500">Belum ada produk</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = productsToRender.map(p => `
+            <tr class="hover:bg-gray-50">
+                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${p.code}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${p.name}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">${p.category || '-'}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">${formatCurrency(p.price)}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm">
+                    <span class="px-2 py-1 rounded-full text-xs font-medium ${p.stock < 10 ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}">
+                        ${p.stock}
+                    </span>
+                </td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm space-x-2">
+                    <button onclick="editProduct(${p.id})" class="text-blue-600 hover:text-blue-800 font-medium">Edit</button>
+                    <button onclick="deleteProduct(${p.id})" class="text-red-600 hover:text-red-800 font-medium">Hapus</button>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    function openAddModal() {
+        document.getElementById('modalTitle').textContent = 'Tambah Produk';
+        document.getElementById('productForm').reset();
+        document.getElementById('productId').value = '';
+        document.getElementById('productModal').classList.remove('hidden');
+    }
+
+    async function editProduct(id) {
+        const product = products.find(p => p.id === id);
+        if (!product) return;
+
+        document.getElementById('modalTitle').textContent = 'Edit Produk';
+        document.getElementById('productId').value = product.id;
+        document.getElementById('productCode').value = product.code;
+        document.getElementById('productName').value = product.name;
+        document.getElementById('productCategory').value = product.category || '';
+        document.getElementById('productPrice').value = product.price;
+        document.getElementById('productStock').value = product.stock;
+        document.getElementById('productDescription').value = product.description || '';
+        document.getElementById('productModal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+        document.getElementById('productModal').classList.add('hidden');
+    }
+
+    document.getElementById('productForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const id = document.getElementById('productId').value;
+        const data = {
+            code: document.getElementById('productCode').value,
+            name: document.getElementById('productName').value,
+            category: document.getElementById('productCategory').value,
+            price: parseFloat(document.getElementById('productPrice').value),
+            stock: parseInt(document.getElementById('productStock').value),
+            description: document.getElementById('productDescription').value
+        };
+
+        try {
+            const url = id ? `/api/products/${id}` : '/api/products';
+            const method = id ? 'PUT' : 'POST';
+
+            const response = await fetch(url, {
+                method: method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            if (response.ok) {
+                showNotification(id ? 'Produk berhasil diupdate' : 'Produk berhasil ditambahkan');
+                closeModal();
+                loadProducts();
+            } else {
+                showNotification('Gagal menyimpan produk', 'error');
+            }
+        } catch (error) {
+            console.error('Error saving product:', error);
+            showNotification('Gagal menyimpan produk', 'error');
+        }
+    });
+
+    async function deleteProduct(id) {
+        if (!confirm('Apakah Anda yakin ingin menghapus produk ini?')) return;
+
+        try {
+            const response = await fetch(`/api/products/${id}`, { method: 'DELETE' });
+            if (response.ok) {
+                showNotification('Produk berhasil dihapus');
+                loadProducts();
+            } else {
+                showNotification('Gagal menghapus produk', 'error');
+            }
+        } catch (error) {
+            console.error('Error deleting product:', error);
+            showNotification('Gagal menghapus produk', 'error');
+        }
+    }
+
+    // Search functionality
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+        const searchTerm = e.target.value.toLowerCase();
+        const filtered = products.filter(p => 
+            p.name.toLowerCase().includes(searchTerm) ||
+            p.code.toLowerCase().includes(searchTerm) ||
+            (p.category && p.category.toLowerCase().includes(searchTerm))
+        );
+        renderProducts(filtered);
+    });
+
+    // Load products on page load
+    loadProducts();
+</script>
+{% endblock %}
