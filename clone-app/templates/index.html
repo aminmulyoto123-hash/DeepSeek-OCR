@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeepSeek OCR - Clone App</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔍 DeepSeek OCR Clone</h1>
+            <p class="subtitle">Aplikasi Optical Character Recognition berbasis AI</p>
+            <div class="status-badge" id="statusBadge">
+                <span class="status-dot"></span>
+                <span id="statusText">Memeriksa status...</span>
+            </div>
+        </header>
+
+        <main>
+            <div class="upload-section">
+                <div class="upload-box" id="uploadBox">
+                    <input type="file" id="fileInput" accept="image/*,.pdf" hidden>
+                    <div class="upload-content">
+                        <div class="upload-icon">📁</div>
+                        <h3>Upload Gambar atau PDF</h3>
+                        <p>Klik atau drag & drop file di sini</p>
+                        <p class="file-info">Format: JPG, PNG, GIF, BMP, PDF (Max 16MB)</p>
+                    </div>
+                </div>
+
+                <div class="mode-selector">
+                    <label for="ocrMode">Mode OCR:</label>
+                    <select id="ocrMode">
+                        <option value="free">Free OCR (Cepat)</option>
+                        <option value="markdown">Convert to Markdown</option>
+                        <option value="detailed">Deskripsi Detail</option>
+                        <option value="figure">Parse Figure/Chart</option>
+                    </select>
+                </div>
+
+                <button id="processBtn" class="btn-primary" disabled>
+                    <span class="btn-text">Proses OCR</span>
+                    <span class="btn-loader" hidden>⏳ Memproses...</span>
+                </button>
+            </div>
+
+            <div class="preview-section" id="previewSection" hidden>
+                <h3>Preview Gambar</h3>
+                <img id="imagePreview" src="" alt="Preview">
+            </div>
+
+            <div class="result-section" id="resultSection" hidden>
+                <div class="result-header">
+                    <h3>Hasil OCR</h3>
+                    <button id="copyBtn" class="btn-secondary">📋 Salin Text</button>
+                </div>
+                <div class="result-content">
+                    <pre id="resultText"></pre>
+                </div>
+            </div>
+
+            <div class="examples-section">
+                <h3>Contoh Penggunaan</h3>
+                <div class="examples-grid">
+                    <div class="example-card">
+                        <h4>📄 Dokumen</h4>
+                        <p>Ekstrak teks dari dokumen scan, foto dokumen, atau screenshot</p>
+                    </div>
+                    <div class="example-card">
+                        <h4>📊 Grafik & Chart</h4>
+                        <p>Parse dan analisa grafik, chart, dan visualisasi data</p>
+                    </div>
+                    <div class="example-card">
+                        <h4>🖼️ Gambar Kompleks</h4>
+                        <p>Deskripsi detail dari gambar dengan teks dan elemen visual</p>
+                    </div>
+                    <div class="example-card">
+                        <h4>📝 Konversi Markdown</h4>
+                        <p>Convert dokumen ke format Markdown dengan struktur lengkap</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p>Powered by <a href="https://github.com/deepseek-ai/DeepSeek-OCR" target="_blank">DeepSeek-OCR</a></p>
+            <p>Clone App - Educational Purpose</p>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
